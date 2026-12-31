@@ -527,7 +527,8 @@ const ART = {
   worm: '<path d="M10 80 Q22 40 38 62 T64 66 Q76 58 72 28" fill="none" style="stroke-width:30"/><path d="M10 80 Q22 40 38 62 T64 66 Q76 58 72 28" fill="none" style="stroke:#ff8fb0;stroke-width:20"/>' + eye(67, 26, 4) + eye(78, 26, 4) + '<path d="M68 36 Q73 41 78 36" fill="none" style="stroke-width:3"/>',
 };
 const COUNTABLE = [["cheese", "pieces of cheese"], ["star", "stars"], ["apple", "apples"], ["car", "cars"], ["dinosaur", "dinosaurs"], ["truck", "trucks"], ["ball", "balls"], ["rocket", "rockets"], ["ghost", "ghosts"]];
-const WORDS = "apple ball car dinosaur egg fish ghost hat jet key lion moon octopus pig rocket sun truck umbrella worm".split(" ");
+const WORDS_DEFAULT = "apple ball car dinosaur egg fish ghost hat jet key lion moon octopus pig rocket sun truck umbrella worm".split(" ");
+let WORDS = WORDS_DEFAULT.slice(), CHEESE_CLASS = null;
 const SOUND_TWINS = { C: "KS", K: "C", S: "C", G: "J", J: "G" };
 
 const COLORS = { red: "#f0402c", blue: "#2f86e8", green: "#3fae4f", yellow: "#ffd21f", orange: "#ff8a1f", purple: "#8b45c9" };
@@ -1132,7 +1133,8 @@ let refit = null; addEventListener("resize", () => refit && refit());
 /* ---- 3. Word Builder: tap letters in order to spell the picture ---- */
 const BUILD = { K: ["hat", "jet", "pig", "sun", "egg", "key", "car"], 1: ["moon", "lion", "fish", "star", "ball", "worm", "hat", "pig", "jet"], 2: ["truck", "apple", "ghost", "rocket", "cheese", "octopus"] };
 function buildGame(arena, me) {
-  const words = shuffle(BUILD[grade].slice()).slice(0, 3); let w = 0; pips(3);
+  const custom = CHEESE_CLASS && CHEESE_CLASS.words && CHEESE_CLASS.words.filter(w => ART[w]);
+  const words = shuffle(((custom && custom.length) ? custom : BUILD[grade]).slice()).slice(0, 3); let w = 0; pips(3);
   const next = () => {
     const word = words[w], extra = grade === "2" ? shuffle([..."abdimnrsu"].filter(l => !word.includes(l))).slice(0, 2) : [];
     let at = 0, slips = 0, busy = false;
@@ -1278,6 +1280,7 @@ function ask() {
 
 function answer(button, choice) {
   if (locked || button.classList.contains("no")) return;
+  if (CHEESE_CLASS && window.TeacherPack) TeacherPack.record("cheese", { item: question.prompt, correct: choice.value === question.answer ? 1 : 0, answer: String(choice.label) });
   if (choice.value === question.answer) {
     locked = true; button.classList.remove("hint"); button.classList.add("yes");
     burst("star", ...mid(button), 26); sfx("right"); later(() => sfx("squeak"), 420); say(`${pick(["Yes!", "Great job!", "You got it!", "Super!", "Way to go!", "Woo hoo!", "Awesome!", "High five!"])} ${choice.label}.`);
@@ -1327,7 +1330,7 @@ function launch() {
 }
 
 $("grades").innerHTML = [["K", "K", "#ff9a3c"], ["1", "1st", "#35c49a"], ["2", "2nd", "#3b9be8"]].map(([g, t, c], i) => `<button class="grade" data-g="${g}" style="--i:${i}" aria-label="${GRADES[g]}"><svg viewBox="0 0 140 120"><g class="o"><circle cx="70" cy="60" r="50" fill="${c}"/></g><path d="M96 20 A48 48 0 1 1 32 88 A60 60 0 0 0 96 20Z" fill="#000" opacity=".13"/><path d="M34 44 Q42 26 58 18" stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none" opacity=".6"/><g fill="#000" opacity=".14"><circle cx="46" cy="34" r="8"/><circle cx="98" cy="88" r="10"/><circle cx="42" cy="86" r="6"/></g><path d="M22 74 Q-6 96 16 98 Q70 98 122 50 Q144 26 118 40" fill="none" stroke="#1b2447" stroke-width="15" stroke-linecap="round"/><path d="M22 74 Q-6 96 16 98 Q70 98 122 50 Q144 26 118 40" fill="none" stroke="#ffe58a" stroke-width="6" stroke-linecap="round"/><text x="70" y="72" text-anchor="middle" font-size="${t.length > 1 ? 42 : 58}" fill="#fff" stroke="#1b2447" stroke-width="10" paint-order="stroke">${t}</text></svg></button>`).join("");
-document.querySelectorAll(".grade").forEach(b => b.onclick = () => { document.querySelectorAll(".grade").forEach(x => x.classList.toggle("last", x === b)); $("start").style.pointerEvents = "none"; grade = b.dataset.g; try { localStorage.setItem("cheeseRocketGrade", grade); } catch (e) {} load(); loadZone(); question = null; speaker = "none"; sfx("tap"); if (!band) startBand(); say(`${GRADES[grade]}! ${menuLine()}`); burst("star", ...mid(b), 20); later(() => menu(true), 350); });
+document.querySelectorAll(".grade").forEach(b => b.onclick = () => { if (CHEESE_CLASS && CHEESE_CLASS.grade && CHEESE_CLASS.grade !== "keep" && b.dataset.g !== CHEESE_CLASS.grade) return; document.querySelectorAll(".grade").forEach(x => x.classList.toggle("last", x === b)); $("start").style.pointerEvents = "none"; grade = b.dataset.g; try { localStorage.setItem("cheeseRocketGrade", grade); } catch (e) {} load(); loadZone(); question = null; speaker = "none"; sfx("tap"); if (!band) startBand(); say(`${GRADES[grade]}! ${menuLine()}`); burst("star", ...mid(b), 20); later(() => menu(true), 350); });
 $("home").onclick = () => { if ($("menu").classList.contains("on")) { hush(); show("start"); } else if ($("play").classList.contains("on") || (afterWin === zone && $("win").classList.contains("on"))) zone(); else menu(); }; $("more").onclick = () => (afterWin || menu)();
 $("prompt").onclick = () => $("guide").onclick(); $("ptext").onclick = () => $("phost").onclick();
 ["prompt", "ptext"].forEach(id => $(id).onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $(id).click(); } });
@@ -1342,8 +1345,18 @@ $("mute").onclick = () => { soundOn = !soundOn; document.body.classList.toggle("
 try { const g = localStorage.getItem("cheeseRocketGrade"); if (GRADES[g]) document.querySelector(`.grade[data-g="${g}"]`).classList.add("last"); } catch (e) {}
 document.body.classList.toggle("nomusic", !musicOn);
 $("tune").onclick = () => { musicOn = !musicOn; try { localStorage.setItem("cheeseRocketMusic", musicOn ? "on" : "off"); } catch (e) {} document.body.classList.toggle("nomusic", !musicOn); startBand(); };
+window.CheeseMoonApply = s => {
+  CHEESE_CLASS = s || null;
+  const known = s && s.words && s.words.length ? s.words.filter(w => ART[w]) : [];
+  WORDS = known.length ? known : WORDS_DEFAULT.slice();
+  if (s && s.grade && s.grade !== "keep" && GRADES[s.grade]) { grade = s.grade; load(); loadZone(); }
+};
 show("start");
 </script>
+<script src="/games/config.js" defer></script>
+<script src="/games/teacher-pack.js" defer></script>
+<script src="/games/teacher.js" defer></script>
+<script src="teacher-game.js" defer></script>
 </div><!--lga-stage-->
 <section id="lga-about">
 <img src="https://jvea03.github.io/games/art/cheese.webp" alt="Cheese Moon Rocket cover art" width="900" height="675">
