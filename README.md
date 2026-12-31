@@ -7,3 +7,5 @@ A learning game for kindergarten to second grade. A crew of cartoon mice build a
 Pick a planet for the grade, then tap a mouse to play. Questions are read out loud. Works on a tablet or computer.
 
 The whole game is one file, `index.html`. Stars are saved in the player's own browser.
+
+Teacher mode uses the shared Teacher Pack from the arcade (`/games/teacher.js`). Free play stays the same unless a teacher starts a class session.
